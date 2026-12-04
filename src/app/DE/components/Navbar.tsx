@@ -6,7 +6,7 @@ import Link from "next/link";
 
 function getLocalizedPath(pathname: string, targetLocale: string): string {
   // Remove current locale prefix if present
-  const localePrefixes = ["/FR", "/DE", "/ES"];
+  const localePrefixes = ["/FR", "/DE", "/ES", "/EN", "/NL"];
   let pathWithoutLocale = pathname;
   for (const prefix of localePrefixes) {
     if (pathname.startsWith(prefix)) {
@@ -62,6 +62,13 @@ export default function Navbar() {
             Hilfe
           </Link>
           <Link
+            href="/DE/demande-pret"
+            className="nav-link"
+            onClick={() => setIsOpen(false)}
+          >
+            Kreditantrag
+          </Link>
+          <Link
             href="/DE/download"
             className="nav-link mobile-only-download"
             onClick={() => setIsOpen(false)}
@@ -109,7 +116,7 @@ export default function Navbar() {
                   <span className="lang-flag" aria-hidden="true">
                     🇫🇷
                   </span>
-                  <span className="lang-native-name">Français</span>
+                  <span className="lang-native-name">Französisch</span>
                 </button>
                 <button
                   className="lang-option active"
@@ -132,7 +139,29 @@ export default function Navbar() {
                   <span className="lang-flag" aria-hidden="true">
                     🇪🇸
                   </span>
-                  <span className="lang-native-name">Español</span>
+                  <span className="lang-native-name">Spanisch</span>
+                </button>
+                <button
+                  className="lang-option"
+                  onClick={() => (window.location.href = getLocalizedPath(pathname, "EN"))}
+                  role="menuitem"
+                  aria-selected={false}
+                >
+                  <span className="lang-flag" aria-hidden="true">
+                    🇬🇧
+                  </span>
+                  <span className="lang-native-name">Englisch</span>
+                </button>
+                <button
+                  className="lang-option"
+                  onClick={() => (window.location.href = getLocalizedPath(pathname, "NL"))}
+                  role="menuitem"
+                  aria-selected={false}
+                >
+                  <span className="lang-flag" aria-hidden="true">
+                    🇳🇱
+                  </span>
+                  <span className="lang-native-name">Niederländisch</span>
                 </button>
               </div>
             )}

@@ -97,6 +97,23 @@ export const loansTable = sqliteTable("loans", {
   createdAt: text("created_at").notNull(),
 });
 
+export const publicLoanRequestsTable = sqliteTable("public_loan_requests", {
+  id: text("id").primaryKey(),
+  fullName: text("full_name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  salary: real("salary").notNull(),
+  gender: text("gender", { enum: ["male", "female"] }).notNull(),
+  repaymentPeriod: integer("repayment_period_months").notNull(),
+  profession: text("profession").notNull(),
+  loanAmount: real("loan_amount").notNull(),
+  locale: text("locale", { enum: ["fr", "de", "es", "en", "nl"] }).notNull(),
+  status: text("status", { enum: ["pending", "approved", "rejected", "contacted"] })
+    .default("pending")
+    .notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
 export const transactionsTable = sqliteTable("transactions", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull(),

@@ -33,5 +33,34 @@
     "install": "Jetzt installieren",
     "copyLink": "Weblink kopieren",
     "copied": "Link kopiert!"
+  },
+  "loanForm": {
+    "title": "Kreditantrag",
+    "subtitle": "Füllen Sie das Formular aus, um einen Kredit zu beantragen",
+    "fullName": "Vollständiger Name",
+    "email": "E-Mail",
+    "phone": "Telefon (optional)",
+    "salary": "Monatliches Nettoeinkommen",
+    "gender": "Geschlecht",
+    "genderMale": "Männlich",
+    "genderFemale": "Weiblich",
+    "repaymentPeriod": "Rückzahlungszeitraum (Monate)",
+    "profession": "Beruf",
+    "professionOptions": ["Angestellt", "Selbstständig", "Unternehmer", "Beamter", "Student", "Rentner", "Arbeitslos"],
+    "loanAmount": "Kreditbetrag",
+    "submit": "Antrag senden",
+    "submitting": "Wird gesendet...",
+    "success": "Ihr Antrag wurde erfolgreich gesendet!",
+    "error": "Fehler beim Senden. Bitte versuchen Sie es erneut.",
+    "disclaimer": "Dieser Antrag stellt kein Vertragsangebot dar. Es erfolgt keine automatische Auszahlung. Die Konditionen werden nach Prüfung Ihres Antrags mitgeteilt.",
+    "validation": {
+      "required": "Dieses Feld ist erforderlich",
+      "email": "Ungültige E-Mail",
+      "minAmount": "Mindestbetrag 500€",
+      "maxAmount": "Maximalbetrag 100 000€",
+      "minSalary": "Mindestgehalt 0€",
+      "minPeriod": "Mindestzeitraum 1 Monat",
+      "maxPeriod": "Maximalzeitraum 360 Monate"
+    }
   }
 }

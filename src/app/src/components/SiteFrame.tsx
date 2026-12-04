@@ -14,24 +14,27 @@ interface SiteFrameProps {
   children: React.ReactNode;
 }
 
-function getLocaleFromPath(pathname: string): "fr" | "de" | "es" {
-  if (pathname.startsWith("/DE")) return "de";
-  if (pathname.startsWith("/ES")) return "es";
+type SiteLocale = "fr" | "de" | "es" | "nl" | "en";
+
+function getLocaleFromPath(pathname: string): SiteLocale {
+  const firstSegment = pathname.split("/")[1]?.toLowerCase();
+  if (firstSegment === "de" || firstSegment === "es" || firstSegment === "nl" || firstSegment === "en") {
+    return firstSegment;
+  }
   return "fr";
 }
-
-function getLocaleForDocument(locale: "fr" | "de" | "es"): string {
+function getLocaleForDocument(locale: SiteLocale): string {
   return locale;
 }
 
 // Dynamically import locale-specific Navbar and Footer
-function getNavbar(locale: "fr" | "de" | "es") {
+function getNavbar(locale: SiteLocale) {
   if (locale === "de") return NavbarDE;
   if (locale === "es") return NavbarES;
   return NavbarFR;
 }
 
-function getFooter(locale: "fr" | "de" | "es") {
+function getFooter(locale: SiteLocale) {
   if (locale === "de") return FooterDE;
   if (locale === "es") return FooterES;
   return FooterFR;
@@ -40,6 +43,7 @@ function getFooter(locale: "fr" | "de" | "es") {
 export default function SiteFrame({ children }: SiteFrameProps) {
   const pathname = usePathname();
   const locale = getLocaleFromPath(pathname);
+  const cookieLocale = locale === "de" || locale === "es" ? locale : "fr";
 
   // Masquer sur les pages d'authentification et sur TOUTES les pages du dashboard
   const isAuthPage = [
@@ -56,14 +60,24 @@ export default function SiteFrame({ children }: SiteFrameProps) {
   const isDashboardPage =
     pathname.startsWith("/FR/dashboard") ||
     pathname.startsWith("/DE/dashboard") ||
-    pathname.startsWith("/ES/dashboard");
+    pathname.startsWith("/ES/dashboard") ||
+    pathname.startsWith("/NL/dashboard") ||
+    pathname.startsWith("/EN/dashboard");
 
   const hideSiteNavFooter = isAuthPage || isDashboardPage;
 
   // Update HTML lang attribute on locale change
   useEffect(() => {
     document.documentElement.lang = getLocaleForDocument(locale);
-  }, [locale]);
+    const hasLocalePrefix = /^\/(fr|de|es|nl|en)(\/|$)/i.test(pathname);
+    if (hasLocalePrefix) {
+      try {
+        window.localStorage.setItem("cbg_locale", locale);
+      } catch {
+        // The localized URL remains usable when storage is unavailable.
+      }
+    }
+  }, [locale, pathname]);
 
   const Navbar = getNavbar(locale);
   const Footer = getFooter(locale);
@@ -73,7 +87,7 @@ export default function SiteFrame({ children }: SiteFrameProps) {
       {!hideSiteNavFooter && <Navbar />}
       <main className="main-content">{children}</main>
       {!hideSiteNavFooter && <Footer />}
-      <CookieBanner locale={locale} />
+      <CookieBanner locale={cookieLocale} />
     </div>
   );
 }

@@ -33,5 +33,34 @@
     "install": "Installer maintenant",
     "copyLink": "Copier le lien web",
     "copied": "Lien copié !"
+  },
+  "loanForm": {
+    "title": "Demande de prêt",
+    "subtitle": "Remplissez le formulaire pour demander un prêt",
+    "fullName": "Nom complet",
+    "email": "Email",
+    "phone": "Téléphone (optionnel)",
+    "salary": "Salaire mensuel net",
+    "gender": "Genre",
+    "genderMale": "Homme",
+    "genderFemale": "Femme",
+    "repaymentPeriod": "Période de remboursement (mois)",
+    "profession": "Profession",
+    "professionOptions": ["Salarié", "Indépendant", "Chef d’entreprise", "Fonctionnaire", "Étudiant", "Retraité", "Sans emploi"],
+    "loanAmount": "Montant du prêt",
+    "submit": "Envoyer la demande",
+    "submitting": "Envoi en cours...",
+    "success": "Votre demande a été envoyée avec succès !",
+    "error": "Erreur lors de l’envoi. Veuillez réessayer.",
+    "disclaimer": "Cette demande ne constitue pas une offre de contrat. Aucun versement automatique ne sera effectué. Les conditions seront communiquées après étude de votre dossier.",
+    "validation": {
+      "required": "Ce champ est requis",
+      "email": "Email invalide",
+      "minAmount": "Montant minimum 500€",
+      "maxAmount": "Montant maximum 100 000€",
+      "minSalary": "Salaire minimum 0€",
+      "minPeriod": "Période minimum 1 mois",
+      "maxPeriod": "Période maximum 360 mois"
+    }
   }
 }

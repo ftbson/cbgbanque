@@ -6,7 +6,7 @@ import Link from "next/link";
 
 function getLocalizedPath(pathname: string, targetLocale: string): string {
   // Supprime le préfixe de langue actuel s'il est présent
-  const localePrefixes = ["/FR", "/DE", "/ES"];
+  const localePrefixes = ["/FR", "/DE", "/ES", "/EN", "/NL"];
   let pathWithoutLocale = pathname;
   for (const prefix of localePrefixes) {
     if (pathname.startsWith(prefix)) {
@@ -48,6 +48,9 @@ export default function Navbar() {
           </Link>
           <Link href="/FR/aide" className="nav-link" onClick={() => setIsOpen(false)}>
             Aide
+          </Link>
+          <Link href="/FR/demande-pret" className="nav-link" onClick={() => setIsOpen(false)}>
+            Demande de prêt
           </Link>
           <Link href="/FR/download" className="nav-link mobile-only-download" onClick={() => setIsOpen(false)}>
             <i className="fa-solid fa-download"></i> Télécharger l&apos;application
@@ -103,6 +106,24 @@ export default function Navbar() {
                 >
                   <span className="lang-flag" aria-hidden="true">🇪🇸</span>
                   <span className="lang-native-name">Espagnol</span>
+                </button>
+                <button
+                  className="lang-option"
+                  onClick={() => (window.location.href = getLocalizedPath(pathname, "EN"))}
+                  role="menuitem"
+                  aria-selected={false}
+                >
+                  <span className="lang-flag" aria-hidden="true">🇬🇧</span>
+                  <span className="lang-native-name">English</span>
+                </button>
+                <button
+                  className="lang-option"
+                  onClick={() => (window.location.href = getLocalizedPath(pathname, "NL"))}
+                  role="menuitem"
+                  aria-selected={false}
+                >
+                  <span className="lang-flag" aria-hidden="true">🇳🇱</span>
+                  <span className="lang-native-name">Nederlands</span>
                 </button>
               </div>
             )}

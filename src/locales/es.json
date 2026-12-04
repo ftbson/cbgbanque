@@ -33,5 +33,34 @@
     "install": "Instalar ahora",
     "copyLink": "Copiar enlace web",
     "copied": "¡Enlace copiado!"
+  },
+  "loanForm": {
+    "title": "Solicitud de préstamo",
+    "subtitle": "Complete el formulario para solicitar un préstamo",
+    "fullName": "Nombre completo",
+    "email": "Correo electrónico",
+    "phone": "Teléfono (opcional)",
+    "salary": "Salario mensual neto",
+    "gender": "Género",
+    "genderMale": "Hombre",
+    "genderFemale": "Mujer",
+    "repaymentPeriod": "Período de reembolso (meses)",
+    "profession": "Profesión",
+    "professionOptions": ["Asalariado", "Autónomo", "Empresario", "Funcionario", "Estudiante", "Jubilado", "Desempleado"],
+    "loanAmount": "Importe del préstamo",
+    "submit": "Enviar solicitud",
+    "submitting": "Enviando...",
+    "success": "¡Su solicitud ha sido enviada con éxito!",
+    "error": "Error al enviar. Por favor, inténtelo de nuevo.",
+    "disclaimer": "Esta solicitud no constituye una oferta contractual. No se realizará ningún desembolso automático. Las condiciones se comunicarán tras el estudio de su expediente.",
+    "validation": {
+      "required": "Este campo es obligatorio",
+      "email": "Correo electrónico inválido",
+      "minAmount": "Importe mínimo 500€",
+      "maxAmount": "Importe máximo 100 000€",
+      "minSalary": "Salario mínimo 0€",
+      "minPeriod": "Período mínimo 1 mes",
+      "maxPeriod": "Período máximo 360 meses"
+    }
   }
 }
