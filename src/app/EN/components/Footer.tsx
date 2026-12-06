@@ -99,7 +99,7 @@ export default function Footer() {
         </div>
       </footer>
 
-      <PwaInstallModal locale="en" isOpen={showPwaModal} onClose={() => setShowPwaModal(false)} />
+      <PwaInstallModal locale="fr" isOpen={showPwaModal} onClose={() => setShowPwaModal(false)} />
     </>
   );
 }

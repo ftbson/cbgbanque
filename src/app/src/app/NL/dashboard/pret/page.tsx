@@ -1,5 +1,5 @@
-import LoanRequestForm from "@/components/LoanRequestForm";
+import { redirect } from "next/navigation";
 
 export default function LoanPage() {
-  return <LoanRequestForm locale="nl" />;
+  redirect("/FR/dashboard/pret");
 }

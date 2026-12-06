@@ -67,7 +67,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error("Erreur lors du chargement des opérations :", error);
-    return NextResponse.json({ success: false, message: copy.serverError }, { status: 500 });
+    return NextResponse.json({ success: false, message: getTransferMessages(getLocaleFromRequest(request)).serverError }, { status: 500 });
   }
 }
 
