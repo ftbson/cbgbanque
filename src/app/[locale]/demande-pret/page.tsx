@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import PublicLoanRequestForm from "@/components/PublicLoanRequestForm";
 
-type PublicLoanLocale = "fr" | "de" | "es" | "en" | "nl";
+type PublicLoanLocale = "fr" | "de" | "es";
 
-const supportedLocales = ["fr", "de", "es", "nl", "en"] as const;
+const supportedLocales = ["fr", "es", "de"] as const;
 
 export default async function LocalizedLoanRequestPage({
   params,

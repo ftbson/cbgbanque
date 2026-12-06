@@ -343,3 +343,109 @@ export async function sendTransferInitiatedAdminEmail(
     text: `ALERTE : Demande de virement soumise par ${userFirstName} ${userLastName} (${userEmail}). Montant : ${amount} ${currency} vers ${recipientName} (IBAN: ${iban}). Statut : en attente de validation; aucun virement n'a encore été exécuté. Consultez l'admin sur ${adminUrl.toString()}.`,
   });
 }
+
+export async function sendTransferRequestEmail(
+  toEmail: string,
+  firstName: string,
+  amount: string,
+  currency: string,
+  recipientName: string,
+  locale: "fr" | "es" | "de",
+) {
+  const copy = {
+    fr: {
+      subject: "Votre demande de virement est enregistrée",
+      greeting: "Bonjour",
+      intro: "Nous avons bien reçu votre demande de virement. Elle est en attente de validation et aucun transfert n’a encore été exécuté.",
+      amount: "Montant",
+      recipient: "Bénéficiaire",
+      outro: "Vous pouvez suivre votre demande depuis votre espace client.",
+      button: "Ouvrir mon espace",
+    },
+    es: {
+      subject: "Su solicitud de transferencia está registrada",
+      greeting: "Hola",
+      intro: "Hemos recibido su solicitud de transferencia. Está pendiente de validación y todavía no se ha ejecutado ningún envío.",
+      amount: "Importe",
+      recipient: "Beneficiario",
+      outro: "Puede consultar su solicitud desde su área de cliente.",
+      button: "Abrir mi cuenta",
+    },
+    de: {
+      subject: "Ihr Überweisungsauftrag wurde erfasst",
+      greeting: "Guten Tag",
+      intro: "Wir haben Ihren Überweisungsauftrag erhalten. Er wartet auf die Prüfung; es wurde noch keine Überweisung ausgeführt.",
+      amount: "Betrag",
+      recipient: "Empfänger",
+      outro: "Sie können den Auftrag in Ihrem Kundenbereich verfolgen.",
+      button: "Kundenbereich öffnen",
+    },
+  }[locale];
+  const safeName = escapeHtml(firstName);
+  const safeAmount = escapeHtml(amount);
+  const safeCurrency = escapeHtml(currency);
+  const safeRecipient = escapeHtml(recipientName);
+  const dashboardUrl = new URL(`/${locale.toUpperCase()}/dashboard/envoyer`, process.env.NEXT_PUBLIC_APP_URL ?? "https://cbgbanque.vercel.app");
+  const safeUrl = escapeHtml(dashboardUrl.toString());
+
+  await transporter.sendMail({
+    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    to: toEmail,
+    subject: copy.subject,
+    html: `<div style="font-family:Arial,sans-serif;background:#03050a;color:#fff;padding:2rem;border-radius:12px"><h2>${copy.greeting} ${safeName},</h2><p>${copy.intro}</p><div style="background:#111827;padding:1.25rem;border-radius:8px"><p><strong>${copy.amount} :</strong> ${safeAmount} ${safeCurrency}</p><p><strong>${copy.recipient} :</strong> ${safeRecipient}</p></div><p>${copy.outro}</p><p><a href="${safeUrl}" style="display:inline-block;background:#2563eb;color:#fff;padding:.75rem 1rem;border-radius:8px;text-decoration:none">${copy.button}</a></p></div>`,
+    text: `${copy.greeting} ${firstName}, ${copy.intro} ${copy.amount}: ${amount} ${currency}. ${copy.recipient}: ${recipientName}. ${copy.outro} ${dashboardUrl.toString()}`,
+  });
+}
+
+export async function sendTransferResultEmail(
+  toEmail: string,
+  firstName: string,
+  amount: string,
+  currency: string,
+  recipientName: string,
+  errorCode: string,
+  locale: "fr" | "es" | "de",
+) {
+  const copy = {
+    fr: { subject: "Mise à jour de votre virement", heading: "Bonjour", intro: "Votre demande de virement a été interrompue lors du contrôle de routage bancaire. Le montant réservé a été libéré.", amount: "Montant", recipient: "Bénéficiaire", reference: "Référence" },
+    es: { subject: "Actualización de su transferencia", heading: "Hola", intro: "Su solicitud de transferencia se ha interrumpido durante la comprobación bancaria. El importe reservado se ha liberado.", amount: "Importe", recipient: "Beneficiario", reference: "Referencia" },
+    de: { subject: "Aktualisierung zu Ihrer Überweisung", heading: "Guten Tag", intro: "Ihr Überweisungsauftrag wurde bei der Bankprüfung unterbrochen. Der reservierte Betrag wurde wieder freigegeben.", amount: "Betrag", recipient: "Empfänger", reference: "Referenz" },
+  }[locale];
+  const safeName = escapeHtml(firstName);
+  const safeAmount = escapeHtml(amount);
+  const safeCurrency = escapeHtml(currency);
+  const safeRecipient = escapeHtml(recipientName);
+  const safeCode = escapeHtml(errorCode);
+  const dashboardUrl = new URL(`/${locale.toUpperCase()}/dashboard/envoyer`, process.env.NEXT_PUBLIC_APP_URL ?? "https://cbgbanque.vercel.app");
+  const safeUrl = escapeHtml(dashboardUrl.toString());
+  await transporter.sendMail({
+    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    to: toEmail,
+    subject: copy.subject,
+    html: `<div style="font-family:Arial,sans-serif;background:#03050a;color:#fff;padding:2rem;border-radius:12px"><h2>${copy.heading} ${safeName},</h2><p>${copy.intro}</p><div style="background:#111827;padding:1.25rem;border-radius:8px"><p><strong>${copy.amount} :</strong> ${safeAmount} ${safeCurrency}</p><p><strong>${copy.recipient} :</strong> ${safeRecipient}</p><p><strong>${copy.reference} :</strong> ${safeCode}</p></div><p><a href="${safeUrl}" style="color:#93c5fd">${safeUrl}</a></p></div>`,
+    text: `${copy.heading} ${firstName}, ${copy.intro} ${copy.amount}: ${amount} ${currency}. ${copy.recipient}: ${recipientName}. ${copy.reference}: ${errorCode}. ${dashboardUrl.toString()}`,
+  });
+}
+
+export async function sendPublicLoanRequestEmail(
+  toEmail: string,
+  fullName: string,
+  amount: string,
+  durationMonths: number,
+  locale: "fr" | "es" | "de",
+) {
+  const copy = {
+    fr: { subject: "Votre demande de prêt a bien été reçue", greeting: "Bonjour", intro: "Nous avons bien reçu votre demande de prêt. Notre équipe étudiera votre dossier et vous contactera. Cette demande ne vaut pas offre de crédit et aucun versement automatique ne sera effectué.", amount: "Montant demandé", duration: "Durée" },
+    es: { subject: "Hemos recibido su solicitud de préstamo", greeting: "Hola", intro: "Hemos recibido su solicitud. Nuestro equipo revisará su expediente y se pondrá en contacto con usted. Esta solicitud no constituye una oferta de crédito ni implica un desembolso automático.", amount: "Importe solicitado", duration: "Plazo" },
+    de: { subject: "Ihr Kreditantrag ist eingegangen", greeting: "Guten Tag", intro: "Wir haben Ihren Antrag erhalten. Unser Team prüft Ihre Unterlagen und meldet sich bei Ihnen. Dieser Antrag ist kein Kreditangebot und führt zu keiner automatischen Auszahlung.", amount: "Beantragter Betrag", duration: "Laufzeit" },
+  }[locale];
+  const safeName = escapeHtml(fullName);
+  const safeAmount = escapeHtml(amount);
+  await transporter.sendMail({
+    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    to: toEmail,
+    subject: copy.subject,
+    html: `<div style="font-family:Arial,sans-serif;background:#03050a;color:#fff;padding:2rem;border-radius:12px"><h2>${copy.greeting} ${safeName},</h2><p>${copy.intro}</p><p><strong>${copy.amount} :</strong> ${safeAmount} €</p><p><strong>${copy.duration} :</strong> ${durationMonths} mois</p></div>`,
+    text: `${copy.greeting} ${fullName}, ${copy.intro} ${copy.amount}: ${amount} €. ${copy.duration}: ${durationMonths}`,
+  });
+}

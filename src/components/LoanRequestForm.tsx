@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type LoanFormLocale = "fr" | "de" | "es" | "nl" | "en";
+export type LoanFormLocale = "fr" | "de" | "es";
 type LoanStatus = "pending" | "approved" | "rejected";
 
 interface LoanRequest {
@@ -39,7 +39,7 @@ interface LoanCopy {
   status: Record<LoanStatus, string>;
 }
 
-const copy: Record<LoanFormLocale, LoanCopy> = {
+const copy: Record<string, LoanCopy> = {
   fr: {
     title: "Demande de financement",
     back: "Retour au tableau de bord",
@@ -127,17 +127,15 @@ const copy: Record<LoanFormLocale, LoanCopy> = {
   },
 };
 
-const localeTags: Record<LoanFormLocale, string> = {
+const localeTags: Record<string, string> = {
   fr: "fr-FR",
   de: "de-DE",
   es: "es-ES",
-  nl: "nl-NL",
-  en: "en-GB",
 };
 
 function getSupportedLocale(value: string | null | undefined): LoanFormLocale | null {
   const normalized = value?.toLowerCase().split("-")[0];
-  if (normalized === "fr" || normalized === "de" || normalized === "es" || normalized === "nl" || normalized === "en") {
+  if (normalized === "fr" || normalized === "de" || normalized === "es") {
     return normalized;
   }
   return null;
@@ -155,27 +153,12 @@ export default function LoanRequestForm({ locale }: { locale: LoanFormLocale }) 
     const pathLocale = pathname === "/demande-pret"
       ? "fr"
       : getSupportedLocale(pathname.split("/")[1]);
-    let savedLocale: LoanFormLocale | null = null;
-    try {
-      savedLocale = getSupportedLocale(window.localStorage.getItem("cbg_locale"));
-    } catch {
-      // Storage can be unavailable in private browsing modes.
-    }
-    const browserLocale = getSupportedLocale(navigator.language);
-    const documentLocale = getSupportedLocale(document.documentElement.lang);
-    const nextLocale = pathLocale ?? savedLocale ?? browserLocale ?? documentLocale ?? locale;
+    const nextLocale = pathLocale ?? locale;
     setActiveLocale(nextLocale);
-    if (pathLocale) {
-      try {
-        window.localStorage.setItem("cbg_locale", pathLocale);
-      } catch {
-        // The URL remains the source of truth when storage is unavailable.
-      }
-    }
   }, [locale, pathname]);
 
   const t = copy[activeLocale];
-  const dashboardHref = activeLocale === "nl" || activeLocale === "en" ? "/FR/dashboard" : `/${activeLocale.toUpperCase()}/dashboard`;
+  const dashboardHref = `/${activeLocale.toUpperCase()}/dashboard`;
   const [amount, setAmount] = useState("");
   const [durationMonths, setDurationMonths] = useState("");
   const [purpose, setPurpose] = useState("");

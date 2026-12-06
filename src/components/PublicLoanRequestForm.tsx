@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { getMessages, type Locale } from "@/lib/messages";
 
-export type PublicLoanLocale = "fr" | "de" | "es" | "en" | "nl";
+export type PublicLoanLocale = Locale;
 
 interface LoanFormData {
   fullName: string;
@@ -58,22 +59,12 @@ interface LoanFormTranslations {
 }
 
 async function loadTranslations(locale: PublicLoanLocale): Promise<LoanFormTranslations> {
-  try {
-    const response = await fetch(`/locales/${locale}.json`);
-    if (!response.ok) throw new Error("Failed to load translations");
-    const data = await response.json();
-    return data.loanForm as LoanFormTranslations;
-  } catch {
-    // Fallback to French if locale file fails
-    const response = await fetch("/locales/fr.json");
-    const data = await response.json();
-    return data.loanForm as LoanFormTranslations;
-  }
+  return getMessages(locale).loanForm as LoanFormTranslations;
 }
 
 function getSupportedLocale(value: string | null | undefined): PublicLoanLocale | null {
   const normalized = value?.toLowerCase().split("-")[0];
-  if (normalized && ["fr", "de", "es", "en", "nl"].includes(normalized)) {
+  if (normalized && ["fr", "de", "es"].includes(normalized)) {
     return normalized as PublicLoanLocale;
   }
   return null;
@@ -81,7 +72,7 @@ function getSupportedLocale(value: string | null | undefined): PublicLoanLocale 
 
 export default function PublicLoanRequestForm({ locale: initialLocale }: { locale?: PublicLoanLocale }) {
   const pathname = usePathname();
-  const [activeLocale, setActiveLocale] = useState<PublicLoanLocale>("fr");
+  const [activeLocale, setActiveLocale] = useState<PublicLoanLocale>(initialLocale ?? "fr");
   const [translations, setTranslations] = useState<LoanFormTranslations | null>(null);
   const [loadingTranslations, setLoadingTranslations] = useState(true);
 
@@ -101,28 +92,13 @@ export default function PublicLoanRequestForm({ locale: initialLocale }: { local
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
   const [submitMessage, setSubmitMessage] = useState("");
 
-  // Determine locale from URL, localStorage, browser, or prop
+  // The route locale is authoritative so stored/browser preferences cannot mix languages.
   useEffect(() => {
     const pathLocale = pathname === "/demande-pret"
       ? "fr"
       : getSupportedLocale(pathname.split("/")[1]);
-    let savedLocale: PublicLoanLocale | null = null;
-    try {
-      savedLocale = getSupportedLocale(window.localStorage.getItem("cbg_locale"));
-    } catch {
-      // Storage unavailable
-    }
-    const browserLocale = getSupportedLocale(navigator.language);
-    const documentLocale = getSupportedLocale(document.documentElement.lang);
-    const nextLocale = pathLocale ?? savedLocale ?? browserLocale ?? documentLocale ?? initialLocale ?? "fr";
+    const nextLocale = pathLocale ?? initialLocale ?? "fr";
     setActiveLocale(nextLocale);
-    if (pathLocale) {
-      try {
-        window.localStorage.setItem("cbg_locale", pathLocale);
-      } catch {
-        // Ignore
-      }
-    }
   }, [initialLocale, pathname]);
 
   // Load translations when locale changes
@@ -262,20 +238,23 @@ export default function PublicLoanRequestForm({ locale: initialLocale }: { local
     }
   };
 
+  const loadingLabel = activeLocale === "de" ? "Formular wird geladen…" : activeLocale === "es" ? "Cargando el formulario…" : "Chargement du formulaire…";
+  const backLabel = activeLocale === "de" ? "Zur Startseite" : activeLocale === "es" ? "Volver al inicio" : "Retour à l’accueil";
+
   if (loadingTranslations || !translations) {
     return (
       <div className="public-loan-form-container">
-        <div className="form-loading">Chargement...</div>
+        <div className="form-loading">{loadingLabel}</div>
       </div>
     );
   }
 
-  const dashboardHref = activeLocale === "nl" || activeLocale === "en" ? "/FR/dashboard" : `/${activeLocale.toUpperCase()}/dashboard`;
+  const dashboardHref = `/${activeLocale.toUpperCase()}`;
 
   return (
     <div className="public-loan-form-container">
       <header className="form-header">
-        <a href={dashboardHref} className="btn-back-circle" aria-label="Retour">
+        <a href={dashboardHref} className="btn-back-circle" aria-label={backLabel}>
           <i className="fa-solid fa-chevron-left"></i>
         </a>
         <h1 className="form-title">{translations.title}</h1>
@@ -439,7 +418,7 @@ export default function PublicLoanRequestForm({ locale: initialLocale }: { local
                   className={`step-input ${errors.repaymentPeriod ? "error" : ""}`}
                   placeholder="24"
                 />
-                <span className="input-suffix">mois</span>
+                <span className="input-suffix">{activeLocale === "de" ? "Monate" : activeLocale === "es" ? "meses" : "mois"}</span>
               </div>
               {errors.repaymentPeriod && <span className="field-error" role="alert">{errors.repaymentPeriod}</span>}
             </div>

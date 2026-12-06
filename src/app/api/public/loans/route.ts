@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { publicLoanRequestsTable } from "@/lib/schema";
+import { sendPublicLoanRequestEmail } from "@/lib/mail";
 
-const SUPPORTED_LOCALES = ["fr", "de", "es", "en", "nl"] as const;
+const SUPPORTED_LOCALES = ["fr", "de", "es"] as const;
 type Locale = (typeof SUPPORTED_LOCALES)[number];
 
-const localeMessages: Record<Locale, { success: string; error: string; validation: Record<string, string> }> = {
+const localeMessages: Record<string, { success: string; error: string; validation: Record<string, string> }> = {
   fr: {
     success: "Votre demande de prêt a été envoyée avec succès ! Nous vous contacterons sous peu.",
     error: "Erreur lors de l'envoi de la demande. Veuillez réessayer.",
@@ -85,7 +86,9 @@ const localeMessages: Record<Locale, { success: string; error: string; validatio
 };
 
 function getMessages(locale: string) {
-  return localeMessages[locale as Locale] ?? localeMessages.fr;
+  const normalizedLocale = locale.toLowerCase();
+  if (!SUPPORTED_LOCALES.includes(normalizedLocale as Locale)) return localeMessages.fr;
+  return localeMessages[normalizedLocale] ?? localeMessages.fr;
 }
 
 function validateEmail(email: string): boolean {
@@ -195,6 +198,12 @@ export async function POST(request: Request) {
       status: "pending",
       createdAt,
     });
+
+    try {
+      await sendPublicLoanRequestEmail(email.trim().toLowerCase(), fullName.trim(), String(amountNum), periodNum, locale as Locale);
+    } catch (emailError) {
+      console.error("Public loan confirmation email failed:", emailError);
+    }
 
     return NextResponse.json({
       success: true,

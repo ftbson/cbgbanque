@@ -27,6 +27,12 @@ function getPreferredLocale(acceptLanguage: string | null): "FR" | "DE" | "ES" {
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
+  if (/^\/(EN|NL)(\/|$)/i.test(pathname)) {
+    const target = request.nextUrl.clone();
+    target.pathname = pathname.replace(/^\/(?:EN|NL)(?=\/|$)/i, "/FR");
+    return NextResponse.redirect(target, 307);
+  }
+
   if (pathname === "/") {
     const locale = getPreferredLocale(request.headers.get("accept-language"));
     return NextResponse.redirect(new URL(`/${locale}`, request.url), 307);
@@ -39,5 +45,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/FR/:path*", "/DE/:path*", "/ES/:path*"],
+  matcher: ["/", "/FR/:path*", "/DE/:path*", "/ES/:path*", "/EN/:path*", "/NL/:path*"],
 };

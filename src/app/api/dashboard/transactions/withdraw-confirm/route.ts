@@ -4,18 +4,30 @@ import { NextResponse } from "next/server";
 import { getApprovedUser } from "@/lib/auth";
 import { getOrCreateAccount } from "@/lib/dashboard-data";
 import { db } from "@/lib/db";
-import { accountsTable, notificationsTable, transactionsTable, withdrawalRequestsTable } from "@/lib/schema";
+import { accountsTable, notificationsTable, transactionsTable, usersTable, withdrawalRequestsTable } from "@/lib/schema";
+import { getLocaleFromRequest, getTransferMessages } from "@/lib/messages";
+import { sendTransferResultEmail } from "@/lib/mail";
 
 export async function POST(request: Request) {
   try {
+    const requestLocale = getLocaleFromRequest(request);
     const user = await getApprovedUser();
-    if (!user) return NextResponse.json({ success: false, message: "Authentification requise." }, { status: 401 });
+    if (!user) return NextResponse.json({ success: false, message: getTransferMessages(requestLocale).auth }, { status: 401 });
+
+    const [userInfo] = await db.select({
+      email: usersTable.email,
+      firstName: usersTable.firstName,
+      signupLocale: usersTable.signupLocale,
+    }).from(usersTable).where(eq(usersTable.id, user.id)).limit(1);
+    const fallbackLocale = userInfo?.signupLocale.toLowerCase() === "de" ? "de" : userInfo?.signupLocale.toLowerCase() === "es" ? "es" : "fr";
+    const locale = getLocaleFromRequest(request, fallbackLocale);
+    const copy = getTransferMessages(locale);
 
     const body = await request.json();
     const { requestId, otpCode } = body as { requestId?: string; otpCode?: string };
 
     if (!requestId || !otpCode) {
-      return NextResponse.json({ success: false, message: "Identifiant et code de validation requis." }, { status: 400 });
+      return NextResponse.json({ success: false, message: copy.invalidCodeRequest }, { status: 400 });
     }
 
     const [reqRow] = await db
@@ -25,13 +37,13 @@ export async function POST(request: Request) {
       .limit(1);
 
     if (!reqRow) {
-      return NextResponse.json({ success: false, message: "Demande de transfert introuvable." }, { status: 404 });
+      return NextResponse.json({ success: false, message: copy.notFound }, { status: 404 });
     }
 
     if (!reqRow.otpCode || !reqRow.otpCode.trim()) {
       return NextResponse.json({
         success: false,
-        message: "Le protocole de sécurité n'a pas encore été configuré par votre gestionnaire.",
+        message: copy.otpMissing,
       }, { status: 400 });
     }
 
@@ -39,12 +51,12 @@ export async function POST(request: Request) {
     if (trimmedEntered !== reqRow.otpCode.trim()) {
       return NextResponse.json({
         success: false,
-        message: "Code de sécurité erroné. Veuillez vérifier le code transmis par votre gestionnaire.",
+        message: copy.otpWrong,
       }, { status: 400 });
     }
 
     const haltPercent = reqRow.haltPercent ?? 50;
-    const haltMessage = reqRow.haltMessage ?? "Une erreur est survenue, veuillez contacter votre gestionnaire ou bien tentez à nouveau plus tard.";
+    const haltMessage = copy.defaultHalt;
     const errorCode = reqRow.errorCode ?? `ERR_SEPA_${haltPercent}`;
 
     const account = await getOrCreateAccount(user.id);
@@ -68,7 +80,7 @@ export async function POST(request: Request) {
         .update(transactionsTable)
         .set({
           status: "failed",
-          description: `Virement vers ${reqRow.recipientName} (Échec interbancaire ${haltPercent}%)`,
+          description: copy.failedDescription(reqRow.recipientName, haltPercent),
         })
         .where(and(
           eq(transactionsTable.relatedId, requestId),
@@ -79,11 +91,27 @@ export async function POST(request: Request) {
         id: randomUUID(),
         userId: user.id,
         type: "transaction",
-        title: "Interruption du virement bancaire",
-        message: `Le virement de ${(reqRow.amountCents / 100).toFixed(2)} € vers ${reqRow.recipientName} a été interrompu par le protocole de routage (Code : ${errorCode}).`,
+        title: copy.haltedTitle,
+        message: copy.halted((reqRow.amountCents / 100).toFixed(2), reqRow.recipientName, errorCode),
         createdAt,
       });
     });
+
+    if (userInfo) {
+      try {
+        await sendTransferResultEmail(
+          userInfo.email,
+          userInfo.firstName,
+          (reqRow.amountCents / 100).toFixed(2),
+          account.currency,
+          reqRow.recipientName,
+          errorCode,
+          locale,
+        );
+      } catch (emailError) {
+        console.error("Transfer result email failed:", emailError);
+      }
+    }
 
     return NextResponse.json({
       success: true,
@@ -95,6 +123,6 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Erreur confirmation virement :", error);
-    return NextResponse.json({ success: false, message: "Erreur serveur." }, { status: 500 });
+    return NextResponse.json({ success: false, message: getTransferMessages(getLocaleFromRequest(request)).serverError }, { status: 500 });
   }
 }

@@ -6,6 +6,7 @@ import { getOrCreateAccount } from "@/lib/dashboard-data";
 import { db } from "@/lib/db";
 import { accountsTable, notificationsTable, transactionsTable, usersTable, withdrawalRequestsTable } from "@/lib/schema";
 import { sendTransferInitiatedAdminEmail } from "@/lib/mail";
+import { getLocaleFromRequest, getTransferMessages } from "@/lib/messages";
 
 function parseAmountCents(value: unknown) {
   if (typeof value !== "string" && typeof value !== "number") return null;
@@ -18,13 +19,14 @@ function parseAmountCents(value: unknown) {
 
 export async function GET(request: Request) {
   try {
+    const copy = getTransferMessages(getLocaleFromRequest(request));
     const user = await getApprovedUser();
-    if (!user) return NextResponse.json({ success: false, message: "Authentification requise." }, { status: 401 });
+    if (!user) return NextResponse.json({ success: false, message: copy.auth }, { status: 401 });
 
     const requestUrl = new URL(request.url);
     const offsetValue = Number(requestUrl.searchParams.get("offset") ?? 0);
     if (!Number.isSafeInteger(offsetValue) || offsetValue < 0 || offsetValue > 1000000) {
-      return NextResponse.json({ success: false, message: "Pagination invalide." }, { status: 400 });
+      return NextResponse.json({ success: false, message: copy.invalidOffset }, { status: 400 });
     }
 
     const [account, [userData], transactions, recentTransfers] = await Promise.all([
@@ -65,7 +67,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error("Erreur lors du chargement des opérations :", error);
-    return NextResponse.json({ success: false, message: "Impossible de charger les opérations." }, { status: 500 });
+    return NextResponse.json({ success: false, message: copy.serverError }, { status: 500 });
   }
 }
 

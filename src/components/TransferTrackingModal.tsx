@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { usePathname } from "next/navigation";
 
 interface TransferInfo {
   id: string;
@@ -25,6 +26,13 @@ export default function TransferTrackingModal({
   onClose,
   onSuccessOrHalted,
 }: TransferTrackingModalProps) {
+  const pathname = usePathname();
+  const locale = pathname.startsWith("/DE") ? "de" : pathname.startsWith("/ES") ? "es" : "fr";
+  const copy = {
+    fr: { bank: "VIREMENT BANCAIRE", to: "Vers", beneficiary: "Bénéficiaire", pending: "EN ATTENTE", waiting: "Votre virement est en attente de vérification par les systèmes de sécurité bancaires. Veuillez patienter…", refreshing: "Actualisation automatique du statut en temps réel…", codeTitle: "Code de confirmation requis", codeHelp: "Veuillez saisir le code de sécurité à 6 chiffres transmis par votre conseiller bancaire.", verify: "Vérification en cours…", continue: "Continuer", interrupted: "Interrompu", failed: "ÉCHEC DU VIREMENT", suspended: "Opération suspendue :", reference: "Réf.", contact: "Contacter mon gestionnaire", close: "Fermer", codeLength: "Veuillez saisir le code complet à 6 chiffres.", wrongCode: "Code incorrect. Veuillez vérifier auprès de votre gestionnaire.", connectionError: "Erreur de connexion. Veuillez réessayer.", haltDefault: "Une erreur est survenue. Veuillez contacter votre gestionnaire ou réessayer plus tard.", connect: "Connexion au réseau bancaire SEPA…", secure: "Connexion sécurisée au réseau interbancaire SEPA…", certificates: "Vérification des certificats et protocoles bancaires…", routing: "Routage vers l’établissement destinataire…", settlement: "Finalisation de la compensation interbancaire…" },
+    es: { bank: "TRANSFERENCIA BANCARIA", to: "A", beneficiary: "Beneficiario", pending: "PENDIENTE", waiting: "Su transferencia está pendiente de revisión por los sistemas de seguridad bancaria. Espere, por favor…", refreshing: "Actualizando el estado automáticamente…", codeTitle: "Se requiere el código de confirmación", codeHelp: "Introduzca el código de seguridad de 6 dígitos que le ha enviado su gestor bancario.", verify: "Verificando…", continue: "Continuar", interrupted: "Interrumpida", failed: "TRANSFERENCIA INTERRUMPIDA", suspended: "Operación suspendida:", reference: "Ref.", contact: "Contactar con mi gestor", close: "Cerrar", codeLength: "Introduzca el código completo de 6 dígitos.", wrongCode: "Código incorrecto. Compruebe el código recibido de su gestor.", connectionError: "Error de conexión. Inténtelo de nuevo.", haltDefault: "Se ha producido un error. Contacte con su gestor o inténtelo más tarde.", connect: "Conectando con la red bancaria SEPA…", secure: "Conexión segura con la red interbancaria SEPA…", certificates: "Verificando certificados y protocolos bancarios…", routing: "Enrutando la operación al banco destinatario…", settlement: "Finalizando la compensación interbancaria…" },
+    de: { bank: "BANKÜBERWEISUNG", to: "An", beneficiary: "Empfänger", pending: "IN BEARBEITUNG", waiting: "Ihre Überweisung wird von den Sicherheitssystemen geprüft. Bitte warten Sie…", refreshing: "Status wird automatisch aktualisiert…", codeTitle: "Bestätigungscode erforderlich", codeHelp: "Geben Sie den sechsstelligen Sicherheitscode Ihrer Bankberatung ein.", verify: "Wird überprüft…", continue: "Weiter", interrupted: "Unterbrochen", failed: "ÜBERWEISUNG UNTERBROCHEN", suspended: "Vorgang ausgesetzt:", reference: "Referenz:", contact: "Bankberatung kontaktieren", close: "Schließen", codeLength: "Bitte geben Sie den vollständigen sechsstelligen Code ein.", wrongCode: "Falscher Code. Bitte prüfen Sie den von Ihrer Bankberatung übermittelten Code.", connectionError: "Verbindungsfehler. Bitte versuchen Sie es erneut.", haltDefault: "Ein Fehler ist aufgetreten. Bitte wenden Sie sich an Ihre Bankberatung oder versuchen Sie es später erneut.", connect: "Verbindung zum SEPA-Bankennetz wird hergestellt…", secure: "Sichere Verbindung zum SEPA-Zwischenbankennetz…", certificates: "Bankzertifikate und Sicherheitsprotokolle werden geprüft…", routing: "Überweisung wird an die Empfängerbank weitergeleitet…", settlement: "Zwischenbankenausgleich wird abgeschlossen…" },
+  }[locale];
   const [transfer, setTransfer] = useState<TransferInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [phase, setPhase] = useState<"waiting_admin" | "otp_required" | "running_progress" | "halted_error">("waiting_admin");
@@ -36,7 +44,7 @@ export default function TransferTrackingModal({
 
   // Progress simulation
   const [progress, setProgress] = useState(0);
-  const [progressText, setProgressText] = useState("Connexion au réseau bancaire SEPA…");
+  const [progressText, setProgressText] = useState(copy.connect);
   const [haltPercent, setHaltPercent] = useState(50);
   const [finalHaltMessage, setFinalHaltMessage] = useState("");
   const [errorCode, setErrorCode] = useState("");
@@ -93,7 +101,7 @@ export default function TransferTrackingModal({
   const handleValidateCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (otpCode.trim().length !== 6) {
-      setErrorMessage("Veuillez saisir le code complet à 6 chiffres.");
+      setErrorMessage(copy.codeLength);
       return;
     }
 
@@ -103,16 +111,17 @@ export default function TransferTrackingModal({
     try {
       const res = await fetch("/api/dashboard/transactions/withdraw-confirm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-cbg-locale": locale },
         body: JSON.stringify({
           requestId: transferId,
           otpCode: otpCode.trim(),
+          locale,
         }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setErrorMessage(data.message || "Code incorrect. Veuillez vérifier auprès de votre gestionnaire.");
+        setErrorMessage(data.message || copy.wrongCode);
         setSubmittingCode(false);
         return;
       }
@@ -120,13 +129,13 @@ export default function TransferTrackingModal({
       // Succès de la vérification du code : lancer l'animation jusqu'au pourcentage de l'admin !
       const targetPercent = data.haltAtPercent || 50;
       setHaltPercent(targetPercent);
-      setFinalHaltMessage(data.haltMessage || "Une erreur est survenue, veuillez contacter votre gestionnaire ou bien tentez à nouveau plus tard.");
+      setFinalHaltMessage(data.haltMessage || copy.haltDefault);
       setErrorCode(data.errorCode || `ERR_SEPA_${targetPercent}`);
 
       setPhase("running_progress");
       startProgressAnimation(targetPercent);
     } catch {
-      setErrorMessage("Erreur de connexion. Veuillez réessayer.");
+      setErrorMessage(copy.connectionError);
       setSubmittingCode(false);
     }
   };
@@ -144,19 +153,19 @@ export default function TransferTrackingModal({
       if (current < p1) {
         current += 1;
         setProgress(current);
-        setProgressText("Connexion sécurisée au réseau interbancaire SEPA…");
+        setProgressText(copy.secure);
       } else if (current < p2) {
         current += 1;
         setProgress(current);
-        setProgressText("Vérification des certificats et protocoles bancaires…");
+        setProgressText(copy.certificates);
       } else if (current < p3) {
         current += 1;
         setProgress(current);
-        setProgressText("Routage du flux vers l'établissement destinataire…");
+        setProgressText(copy.routing);
       } else if (current < targetPercent) {
         current += 1;
         setProgress(current);
-        setProgressText("Finalisation de la compensation interbancaire…");
+        setProgressText(copy.settlement);
       } else {
         clearInterval(interval);
         setProgress(targetPercent);
@@ -233,13 +242,13 @@ export default function TransferTrackingModal({
               fontWeight: 700,
             }}
           >
-            VIREMENT BANCAIRE
+            {copy.bank}
           </span>
           <h2 style={{ fontSize: "1.6rem", fontWeight: 800, margin: "0.35rem 0" }}>
             {amountDisplay}
           </h2>
           <p style={{ color: "#94a3b8", fontSize: "0.85rem", margin: 0 }}>
-            Vers : <strong>{transfer?.recipientName || "Bénéficiaire"}</strong>
+            {copy.to} : <strong>{transfer?.recipientName || copy.beneficiary}</strong>
           </p>
         </div>
 
@@ -298,11 +307,11 @@ export default function TransferTrackingModal({
                 marginBottom: "1rem",
               }}
             >
-              ● EN ATTENTE
+              ● {copy.pending}
             </div>
 
             <p style={{ color: "#cbd5e1", fontSize: "0.9rem", lineHeight: 1.5, margin: "0 auto", maxWidth: "360px" }}>
-              Votre virement est actuellement en attente de vérification par les systèmes de sécurité bancaires. Veuillez patienter…
+              {copy.waiting}
             </p>
 
             <div
@@ -316,7 +325,7 @@ export default function TransferTrackingModal({
               }}
             >
               <i className="fa-solid fa-arrows-rotate fa-spin" style={{ marginRight: "0.4rem" }}></i>
-              Actualisation automatique du statut en temps réel…
+              {copy.refreshing}
             </div>
           </div>
         )}
@@ -343,10 +352,10 @@ export default function TransferTrackingModal({
             </div>
 
             <h3 style={{ fontSize: "1.15rem", fontWeight: 700, margin: "0 0 0.5rem" }}>
-              Code de confirmation requis
+              {copy.codeTitle}
             </h3>
             <p style={{ color: "#94a3b8", fontSize: "0.85rem", margin: "0 auto 1.25rem", maxWidth: "360px", lineHeight: 1.4 }}>
-              Veuillez saisir le code de sécurité à 6 chiffres transmis par votre conseiller / administrateur bancaire.
+              {copy.codeHelp}
             </p>
 
             {errorMessage && (
@@ -409,7 +418,7 @@ export default function TransferTrackingModal({
                 boxShadow: otpCode.length === 6 ? "0 10px 25px -5px rgba(59, 130, 246, 0.5)" : "none",
               }}
             >
-              {submittingCode ? "Vérification en cours…" : "Continuer"}
+              {submittingCode ? copy.verify : copy.continue}
             </button>
           </form>
         )}
@@ -507,7 +516,7 @@ export default function TransferTrackingModal({
                   {haltPercent}%
                 </span>
                 <span style={{ fontSize: "0.65rem", color: "#f87171", fontWeight: 800, textTransform: "uppercase" }}>
-                  Interrompu
+                  {copy.interrupted}
                 </span>
               </div>
             </div>
@@ -525,7 +534,7 @@ export default function TransferTrackingModal({
                 marginBottom: "1rem",
               }}
             >
-              ⚠️ ÉCHEC DU VIREMENT · {haltPercent}%
+              ⚠️ {copy.failed} · {haltPercent}%
             </div>
 
             {/* MESSAGE D'ERREUR CONFIGURÉ PAR L'ADMINISTRATEUR */}
@@ -545,13 +554,13 @@ export default function TransferTrackingModal({
               <div style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start" }}>
                 <span style={{ fontSize: "1.2rem", color: "#ef4444", flexShrink: 0 }}>⛔</span>
                 <div>
-                  <strong>Opération suspendue :</strong>
+                  <strong>{copy.suspended}</strong>
                   <p style={{ margin: "0.35rem 0 0", color: "#fca5a5" }}>
                     {finalHaltMessage}
                   </p>
                   {errorCode && (
                     <span style={{ display: "block", marginTop: "0.5rem", fontSize: "0.75rem", color: "#f87171", fontFamily: "monospace" }}>
-                      Réf: {errorCode}
+                      {copy.reference} {errorCode}
                     </span>
                   )}
                 </div>
@@ -576,7 +585,7 @@ export default function TransferTrackingModal({
                 }}
               >
                 <i className="fa-solid fa-headset" style={{ marginRight: "0.5rem" }}></i>
-                Contacter mon gestionnaire
+                {copy.contact}
               </a>
               <button
                 type="button"
@@ -592,7 +601,7 @@ export default function TransferTrackingModal({
                   cursor: "pointer",
                 }}
               >
-                Fermer
+                {copy.close}
               </button>
             </div>
           </div>

@@ -4,13 +4,9 @@ import { usePathname } from "next/navigation";
 import NavbarFR from "@/app/FR/components/Navbar";
 import NavbarDE from "@/app/DE/components/Navbar";
 import NavbarES from "@/app/ES/components/Navbar";
-import NavbarEN from "@/app/EN/components/Navbar";
-import NavbarNL from "@/app/NL/components/Navbar";
 import FooterFR from "@/app/FR/components/Footer";
 import FooterDE from "@/app/DE/components/Footer";
 import FooterES from "@/app/ES/components/Footer";
-import FooterEN from "@/app/EN/components/Footer";
-import FooterNL from "@/app/NL/components/Footer";
 import { useEffect } from "react";
 import CookieBanner from "@/components/CookieBanner";
 
@@ -18,11 +14,11 @@ interface SiteFrameProps {
   children: React.ReactNode;
 }
 
-type SiteLocale = "fr" | "de" | "es" | "nl" | "en";
+type SiteLocale = "fr" | "de" | "es";
 
 function getLocaleFromPath(pathname: string): SiteLocale {
   const firstSegment = pathname.split("/")[1]?.toLowerCase();
-  if (firstSegment === "de" || firstSegment === "es" || firstSegment === "nl" || firstSegment === "en") {
+  if (firstSegment === "de" || firstSegment === "es") {
     return firstSegment;
   }
   return "fr";
@@ -33,32 +29,20 @@ export default function SiteFrame({ children }: SiteFrameProps) {
   const cookieLocale = locale === "de" || locale === "es" ? locale : "fr";
   useEffect(() => {
     document.documentElement.lang = locale;
-    const hasLocalePrefix = /^\/(fr|de|es|nl|en)(\/|$)/i.test(pathname);
-    if (hasLocalePrefix) {
-      try {
-        window.localStorage.setItem("cbg_locale", locale);
-      } catch {
-        // The localized URL remains usable when storage is unavailable.
-      }
-    }
-  }, [locale, pathname]);
+  }, [locale]);
   const isAuthPage = [
     "/FR/login", "/FR/register", "/FR/admin",
     "/DE/login", "/DE/register", "/DE/admin",
     "/ES/login", "/ES/register", "/ES/admin",
-    "/EN/login", "/EN/register", "/EN/admin",
-    "/NL/login", "/NL/register", "/NL/admin",
   ].includes(pathname);
   const isDashboardPage =
     pathname.startsWith("/FR/dashboard") ||
     pathname.startsWith("/DE/dashboard") ||
-    pathname.startsWith("/ES/dashboard") ||
-    pathname.startsWith("/NL/dashboard") ||
-    pathname.startsWith("/EN/dashboard");
+    pathname.startsWith("/ES/dashboard");
   const hideSiteNavFooter = isAuthPage || isDashboardPage;
 
-  const Navbar = locale === "de" ? NavbarDE : locale === "es" ? NavbarES : locale === "en" ? NavbarEN : locale === "nl" ? NavbarNL : NavbarFR;
-  const Footer = locale === "de" ? FooterDE : locale === "es" ? FooterES : locale === "en" ? FooterEN : locale === "nl" ? FooterNL : FooterFR;
+  const Navbar = locale === "de" ? NavbarDE : locale === "es" ? NavbarES : NavbarFR;
+  const Footer = locale === "de" ? FooterDE : locale === "es" ? FooterES : FooterFR;
 
   return (
     <div className="site-frame">

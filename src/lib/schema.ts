@@ -107,7 +107,7 @@ export const publicLoanRequestsTable = sqliteTable("public_loan_requests", {
   repaymentPeriod: integer("repayment_period_months").notNull(),
   profession: text("profession").notNull(),
   loanAmount: real("loan_amount").notNull(),
-  locale: text("locale", { enum: ["fr", "de", "es", "en", "nl"] }).notNull(),
+  locale: text("locale", { enum: ["fr", "es", "de"] }).notNull(),
   status: text("status", { enum: ["pending", "approved", "rejected", "contacted"] })
     .default("pending")
     .notNull(),
