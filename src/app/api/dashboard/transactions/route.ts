@@ -5,8 +5,8 @@ import { getApprovedUser } from "@/lib/auth";
 import { getOrCreateAccount } from "@/lib/dashboard-data";
 import { db } from "@/lib/db";
 import { accountsTable, notificationsTable, transactionsTable, usersTable, withdrawalRequestsTable } from "@/lib/schema";
-import { sendTransferInitiatedAdminEmail } from "@/lib/mail";
-import { getLocaleFromRequest, getTransferMessages } from "@/lib/messages";
+import { sendTransferInitiatedAdminEmail, sendTransferRequestEmail } from "@/lib/mail";
+import { getLocaleFromRequest, getTransferMessages, localizeTransferDescription } from "@/lib/messages";
 
 function parseAmountCents(value: unknown) {
   if (typeof value !== "string" && typeof value !== "number") return null;
@@ -55,14 +55,22 @@ export async function GET(request: Request) {
         .orderBy(desc(withdrawalRequestsTable.createdAt))
         .limit(10),
     ]);
+    const localizedTransactions = transactions.map((transaction) => ({
+      ...transaction,
+      description: localizeTransferDescription(transaction.description, transaction.status, copy),
+    }));
+    const localizedTransfers = recentTransfers.map((transfer) => ({
+      ...transfer,
+      description: transfer.description === "Virement bancaire SEPA" ? copy.sepaDescription : transfer.description,
+    }));
     return NextResponse.json({
       success: true,
       availableBalanceCents: account.balanceCents - account.reservedCents,
       currency: account.currency,
       transfersBlocked: userData?.transfersBlocked === 1,
       isAccountBlocked: userData?.status === "blocked",
-      transactions,
-      recentTransfers,
+      transactions: localizedTransactions,
+      recentTransfers: localizedTransfers,
       hasMore: transactions.length === 100,
     });
   } catch (error) {
@@ -74,7 +82,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const user = await getApprovedUser();
-    if (!user) return NextResponse.json({ success: false, message: "Authentification requise." }, { status: 401 });
+    if (!user) return NextResponse.json({ success: false, message: getTransferMessages(getLocaleFromRequest(request)).auth }, { status: 401 });
 
     const [userInfo] = await db
       .select({
@@ -83,28 +91,33 @@ export async function POST(request: Request) {
         email: usersTable.email,
         firstName: usersTable.firstName,
         lastName: usersTable.lastName,
+        signupLocale: usersTable.signupLocale,
       })
       .from(usersTable)
       .where(eq(usersTable.id, user.id))
       .limit(1);
 
+    const fallbackLocale = userInfo?.signupLocale.toLowerCase() === "de" ? "de" : userInfo?.signupLocale.toLowerCase() === "es" ? "es" : "fr";
+    const locale = getLocaleFromRequest(request, fallbackLocale);
+    const copy = getTransferMessages(locale);
+
     if (userInfo?.status === "blocked") {
       return NextResponse.json({
         success: false,
-        message: "Votre compte est bloqué par mesure de sécurité. Les virements ne sont pas autorisés.",
+        message: copy.blockedAccount,
       }, { status: 403 });
     }
 
     if (userInfo?.transfersBlocked === 1) {
       return NextResponse.json({
         success: false,
-        message: "Les opérations de virement sont temporairement suspendues sur votre compte par l'administration. Veuillez contacter votre conseiller CBG.",
+        message: copy.blockedTransfers,
       }, { status: 403 });
     }
 
     const body: unknown = await request.json();
     if (!body || typeof body !== "object" || !("recipientName" in body) || !("iban" in body)) {
-      return NextResponse.json({ success: false, message: "Données de virement invalides." }, { status: 400 });
+      return NextResponse.json({ success: false, message: copy.invalidRequest }, { status: 400 });
     }
 
     const { recipientName, iban, bic, amount, description } = body as Record<string, unknown>;
@@ -115,14 +128,14 @@ export async function POST(request: Request) {
       (bic !== undefined && typeof bic !== "string") ||
       (description !== undefined && typeof description !== "string")
     ) {
-      return NextResponse.json({ success: false, message: "Bénéficiaire, coordonnées ou motif de virement invalides." }, { status: 400 });
+      return NextResponse.json({ success: false, message: copy.invalidRecipient }, { status: 400 });
     }
 
     const cleanRecipient = recipientName.trim();
     const cleanIban = iban.replace(/\s/g, "").toUpperCase();
     const cleanBic = typeof bic === "string" ? bic.trim().toUpperCase() : "";
     const amountCents = parseAmountCents(amount);
-    const cleanDescription = (typeof description === "string" ? description.trim() : "") || "Virement bancaire SEPA";
+    const cleanDescription = (typeof description === "string" ? description.trim() : "") || copy.sepaDescription;
 
     if (
       !cleanRecipient ||
@@ -133,7 +146,7 @@ export async function POST(request: Request) {
       !amountCents ||
       cleanDescription.length > 120
     ) {
-      return NextResponse.json({ success: false, message: "Veuillez renseigner les informations du virement et un montant valide." }, { status: 400 });
+      return NextResponse.json({ success: false, message: copy.incomplete }, { status: 400 });
     }
 
     const account = await getOrCreateAccount(user.id);
@@ -161,7 +174,7 @@ export async function POST(request: Request) {
         description: cleanDescription,
         otpCode: "",
         haltPercent: 75,
-        haltMessage: "Une erreur est survenue, veuillez contacter votre gestionnaire ou bien tentez à nouveau plus tard.",
+        haltMessage: copy.defaultHalt,
         errorCode: "ERR_SEPA_75",
         status: "pending_review",
         createdAt,
@@ -172,7 +185,7 @@ export async function POST(request: Request) {
         userId: user.id,
         type: "withdrawal_request",
         relatedId: id,
-        description: `Virement vers ${cleanRecipient}`,
+        description: copy.transferDescription(cleanRecipient),
         amountCents,
         currency: account.currency,
         status: "pending",
@@ -183,8 +196,8 @@ export async function POST(request: Request) {
         id: randomUUID(),
         userId: user.id,
         type: "transaction",
-        title: "Demande de virement enregistrée",
-        message: "Votre demande est en attente de validation par l'administration. Aucun virement n'a encore été exécuté.",
+        title: copy.title,
+        message: copy.pending,
         createdAt,
       });
       return true;
@@ -193,7 +206,7 @@ export async function POST(request: Request) {
     if (!recorded) {
       return NextResponse.json({
         success: false,
-        message: `Solde disponible insuffisant (${((account.balanceCents - account.reservedCents) / 100).toFixed(2)} € disponible).`,
+        message: copy.insufficient(((account.balanceCents - account.reservedCents) / 100).toFixed(2)),
       }, { status: 409 });
     }
 
@@ -215,13 +228,28 @@ export async function POST(request: Request) {
       }
     }
 
+    if (userInfo) {
+      try {
+        await sendTransferRequestEmail(
+          userInfo.email,
+          userInfo.firstName,
+          (amountCents / 100).toFixed(2),
+          account.currency,
+          cleanRecipient,
+          locale,
+        );
+      } catch (emailError) {
+        console.error("Transfer confirmation email failed:", emailError);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       requestId: id,
-      message: "Votre demande est enregistrée et en attente de validation par l'administration. Aucun virement n'a encore été exécuté.",
+      message: copy.queued,
     });
   } catch (error) {
     console.error("Erreur lors de la préparation du virement :", error);
-    return NextResponse.json({ success: false, message: "Erreur serveur." }, { status: 500 });
+    return NextResponse.json({ success: false, message: getTransferMessages(getLocaleFromRequest(request)).serverError }, { status: 500 });
   }
 }

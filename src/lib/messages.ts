@@ -44,6 +44,7 @@ export function getTransferMessages(locale: Locale) {
       halted: (amount: string, recipient: string, code: string) => `Le virement de ${amount} € vers ${recipient} a été interrompu (code : ${code}).`,
       failedDescription: (recipient: string, percent: number) => `Virement vers ${recipient} (échec interbancaire ${percent} %)`,
       transferDescription: (recipient: string) => `Virement vers ${recipient}`,
+      sepaDescription: "Virement bancaire SEPA",
       auth: "Authentification requise.",
       invalidOffset: "La pagination demandée est invalide.",
       blockedAccount: "Votre compte est temporairement bloqué pour des raisons de sécurité.",
@@ -67,6 +68,7 @@ export function getTransferMessages(locale: Locale) {
       halted: (amount: string, recipient: string, code: string) => `La transferencia de ${amount} € a ${recipient} se ha interrumpido (código: ${code}).`,
       failedDescription: (recipient: string, percent: number) => `Transferencia a ${recipient} (fallo interbancario ${percent} %)`,
       transferDescription: (recipient: string) => `Transferencia a ${recipient}`,
+      sepaDescription: "Transferencia bancaria SEPA",
       auth: "Se requiere iniciar sesión.",
       invalidOffset: "La paginación solicitada no es válida.",
       blockedAccount: "Su cuenta está bloqueada temporalmente por motivos de seguridad.",
@@ -90,6 +92,7 @@ export function getTransferMessages(locale: Locale) {
       halted: (amount: string, recipient: string, code: string) => `Die Überweisung über ${amount} € an ${recipient} wurde unterbrochen (Code: ${code}).`,
       failedDescription: (recipient: string, percent: number) => `Überweisung an ${recipient} (Bankfehler ${percent} %)`,
       transferDescription: (recipient: string) => `Überweisung an ${recipient}`,
+      sepaDescription: "SEPA-Banküberweisung",
       auth: "Anmeldung erforderlich.",
       invalidOffset: "Die angeforderte Seitennummer ist ungültig.",
       blockedAccount: "Ihr Konto ist aus Sicherheitsgründen vorübergehend gesperrt.",
@@ -102,4 +105,21 @@ export function getTransferMessages(locale: Locale) {
       serverError: "Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
     },
   }[locale];
+}
+
+export function localizeTransferDescription(
+  description: string,
+  status: string,
+  messages: ReturnType<typeof getTransferMessages>,
+) {
+  const prefix = "Virement vers ";
+  if (!description.startsWith(prefix)) return description;
+  const detail = description.slice(prefix.length);
+  const recipient = detail.replace(/\s+\([^)]*\)\s*$/, "").trim();
+  if (!recipient) return description;
+  if (status === "failed") {
+    const percent = Number(/(\d+)\s*%/.exec(detail)?.[1] ?? 75);
+    return messages.failedDescription(recipient, percent);
+  }
+  return messages.transferDescription(recipient);
 }

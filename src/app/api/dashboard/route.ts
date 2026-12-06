@@ -5,12 +5,14 @@ import { getOrCreateAccount } from "@/lib/dashboard-data";
 import { generateIban } from "@/lib/iban";
 import { db } from "@/lib/db";
 import { cardsTable, loansTable, notificationsTable, transactionsTable, usersTable, vaultsTable } from "@/lib/schema";
+import { getLocaleFromRequest, getTransferMessages, localizeTransferDescription } from "@/lib/messages";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const requestLocale = getLocaleFromRequest(request);
     const sessionUser = await getApprovedUser();
     if (!sessionUser) {
-      return NextResponse.json({ success: false, message: "Authentification requise." }, { status: 401 });
+      return NextResponse.json({ success: false, message: getTransferMessages(requestLocale).auth }, { status: 401 });
     }
 
     const [user] = await db
@@ -37,6 +39,8 @@ export async function GET() {
       .where(eq(usersTable.id, sessionUser.id))
       .limit(1);
     if (!user) return NextResponse.json({ success: false, message: "Compte introuvable." }, { status: 404 });
+    const fallbackLocale = user.signupLocale.toLowerCase() === "de" ? "de" : user.signupLocale.toLowerCase() === "es" ? "es" : "fr";
+    const copy = getTransferMessages(getLocaleFromRequest(request, fallbackLocale));
 
     const [account, transactions, cards, vaults, loans, [unread]] = await Promise.all([
       getOrCreateAccount(sessionUser.id, user.currency),
@@ -79,6 +83,10 @@ export async function GET() {
         .from(notificationsTable)
         .where(sql`${notificationsTable.userId} = ${sessionUser.id} AND ${notificationsTable.readAt} IS NULL`),
     ]);
+    const localizedTransactions = transactions.map((transaction) => ({
+      ...transaction,
+      description: localizeTransferDescription(transaction.description, transaction.status, copy),
+    }));
 
     const bankCoords = generateIban(sessionUser.id, user.signupLocale);
 
@@ -93,7 +101,7 @@ export async function GET() {
         bic: bankCoords.bic,
       },
       availableBalanceCents: account.balanceCents - account.reservedCents,
-      transactions,
+      transactions: localizedTransactions,
       cards,
       vaults,
       loans,

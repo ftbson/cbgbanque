@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     const cleanIban = iban.replace(/\s/g, "").toUpperCase();
     const cleanBic = typeof bic === "string" ? bic.trim().toUpperCase() : "";
     const amountCents = parseAmountCents(amount);
-    const cleanDescription = (typeof description === "string" ? description.trim() : "") || "Virement bancaire SEPA";
+    const cleanDescription = (typeof description === "string" ? description.trim() : "") || copy.sepaDescription;
 
     if (
       !cleanRecipient ||

@@ -109,7 +109,10 @@ export default function EnvoyerPage() {
     try {
       const res = await fetch("/api/dashboard/transactions/withdraw-otp", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-cbg-locale": window.location.pathname.startsWith("/DE") ? "de" : window.location.pathname.startsWith("/ES") ? "es" : "fr",
+        },
         body: JSON.stringify({
           recipientName,
           iban,
