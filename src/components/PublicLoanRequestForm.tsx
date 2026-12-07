@@ -58,10 +58,6 @@ interface LoanFormTranslations {
   };
 }
 
-async function loadTranslations(locale: PublicLoanLocale): Promise<LoanFormTranslations> {
-  return getMessages(locale).loanForm as LoanFormTranslations;
-}
-
 function getSupportedLocale(value: string | null | undefined): PublicLoanLocale | null {
   const normalized = value?.toLowerCase().split("-")[0];
   if (normalized && ["fr", "de", "es"].includes(normalized)) {
@@ -72,9 +68,10 @@ function getSupportedLocale(value: string | null | undefined): PublicLoanLocale 
 
 export default function PublicLoanRequestForm({ locale: initialLocale }: { locale?: PublicLoanLocale }) {
   const pathname = usePathname();
-  const [activeLocale, setActiveLocale] = useState<PublicLoanLocale>(initialLocale ?? "fr");
-  const [translations, setTranslations] = useState<LoanFormTranslations | null>(null);
-  const [loadingTranslations, setLoadingTranslations] = useState(true);
+  const activeLocale = pathname === "/demande-pret"
+    ? "fr"
+    : getSupportedLocale(pathname.split("/")[1]) ?? initialLocale ?? "fr";
+  const translations = getMessages(activeLocale).loanForm as LoanFormTranslations;
 
   const [formData, setFormData] = useState<LoanFormData>({
     fullName: "",
@@ -92,25 +89,7 @@ export default function PublicLoanRequestForm({ locale: initialLocale }: { local
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
   const [submitMessage, setSubmitMessage] = useState("");
 
-  // The route locale is authoritative so stored/browser preferences cannot mix languages.
-  useEffect(() => {
-    const pathLocale = pathname === "/demande-pret"
-      ? "fr"
-      : getSupportedLocale(pathname.split("/")[1]);
-    const nextLocale = pathLocale ?? initialLocale ?? "fr";
-    setActiveLocale(nextLocale);
-  }, [initialLocale, pathname]);
-
-  // Load translations when locale changes
-  useEffect(() => {
-    setLoadingTranslations(true);
-    loadTranslations(activeLocale).then((t) => {
-      setTranslations(t);
-      setLoadingTranslations(false);
-    });
-  }, [activeLocale]);
-
-  // Update document language
+  // The URL selects one complete catalog before rendering; no asynchronous fallback can mix languages.
   useEffect(() => {
     document.documentElement.lang = activeLocale;
   }, [activeLocale]);
@@ -238,16 +217,7 @@ export default function PublicLoanRequestForm({ locale: initialLocale }: { local
     }
   };
 
-  const loadingLabel = activeLocale === "de" ? "Formular wird geladen…" : activeLocale === "es" ? "Cargando el formulario…" : "Chargement du formulaire…";
   const backLabel = activeLocale === "de" ? "Zur Startseite" : activeLocale === "es" ? "Volver al inicio" : "Retour à l’accueil";
-
-  if (loadingTranslations || !translations) {
-    return (
-      <div className="public-loan-form-container">
-        <div className="form-loading">{loadingLabel}</div>
-      </div>
-    );
-  }
 
   const dashboardHref = `/${activeLocale.toUpperCase()}`;
 
