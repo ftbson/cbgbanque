@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -45,6 +45,20 @@ interface AdminLoan {
   profession?: string;
 }
 
+interface PublicLoanRequest {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  salary: number;
+  gender: "male" | "female";
+  repaymentPeriod: number;
+  profession: string;
+  loanAmount: number;
+  locale: "fr" | "de" | "es";
+  status: "pending" | "approved" | "rejected" | "contacted";
+  createdAt: string;
+}
 interface AdminWithdrawal {
   id: string;
   userId: string;
@@ -77,6 +91,7 @@ export default function AdminPage() {
   // Données de l'application admin
   const [users, setUsers] = useState<User[]>([]);
   const [loans, setLoans] = useState<AdminLoan[]>([]);
+  const [publicLoanRequests, setPublicLoanRequests] = useState<PublicLoanRequest[]>([]);
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<"users" | "loans" | "withdrawals">("users");
@@ -131,6 +146,30 @@ export default function AdminPage() {
     }
   }, []);
 
+  const fetchPublicLoanRequests = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/public-loans");
+      const data = await response.json();
+      if (data.success && data.requests) setPublicLoanRequests(data.requests);
+    } catch (error) {
+      console.error("Erreur chargement des demandes publiques", error);
+    }
+  }, []);
+
+  const markPublicLoanContacted = async (id: string) => {
+    try {
+      const response = await fetch("/api/admin/public-loans", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: "contacted" }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "Impossible de mettre à jour la demande.");
+      await fetchPublicLoanRequests();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "Impossible de mettre à jour la demande.");
+    }
+  };
   const fetchWithdrawals = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/withdrawals");
@@ -156,6 +195,7 @@ export default function AdminPage() {
           setUsers(data.users);
           setIsAuthenticated(true);
           fetchLoans();
+          fetchPublicLoanRequests();
           fetchWithdrawals();
         }
       })
@@ -167,7 +207,7 @@ export default function AdminPage() {
     return () => {
       active = false;
     };
-  }, [fetchLoans, fetchWithdrawals]);
+  }, [fetchLoans, fetchPublicLoanRequests, fetchWithdrawals]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,6 +223,7 @@ export default function AdminPage() {
       if (res.ok) {
         await fetchUsers();
         await fetchLoans();
+        await fetchPublicLoanRequests();
         await fetchWithdrawals();
         router.refresh();
       } else {
@@ -664,6 +705,54 @@ export default function AdminPage() {
         {/* ================= ONGLET 2 : DEMANDES DE PRÊT ================= */}
         {activeTab === "loans" && (
           <div className="admin-section">
+            <div className="admin-section">
+              <div className="section-header-admin">
+                <h3 className="admin-section-title">{"Demandes du formulaire public"}</h3>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                  <span className="badge-count">{publicLoanRequests.length} dossiers</span>
+                  <button type="button" onClick={fetchPublicLoanRequests} className="btn-table-secondary">{"Actualiser"}</button>
+                </div>
+              </div>
+              <div className="admin-table-wrapper">
+                <table className="admin-table">
+                  <thead>
+                    <tr><th>Demandeur</th><th>Montant</th><th>Durée</th><th>Profil</th><th>Statut</th><th>Contact</th></tr>
+                  </thead>
+                  <tbody>
+                    {publicLoanRequests.length === 0 ? (
+                      <tr><td colSpan={6} style={{ textAlign: "center", padding: "2rem", color: "#94a3b8" }}>{"Aucune demande reçue via le formulaire."}</td></tr>
+                    ) : publicLoanRequests.map((request) => (
+                      <tr key={request.id}>
+                        <td>
+                          <strong>{request.fullName}</strong>
+                          <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{request.email}</div>
+                          {request.phone && <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{request.phone}</div>}
+                          <div style={{ fontSize: "0.72rem", color: "#64748b" }}>{new Date(request.createdAt).toLocaleString("fr-FR")}</div>
+                        </td>
+                        <td>{new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(request.loanAmount)}</td>
+                        <td>{request.repaymentPeriod} mois</td>
+                        <td>
+                          <div>{request.profession}</div>
+                          <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{request.salary.toLocaleString("fr-FR")} {"€/mois · "}{request.gender === "male" ? "Homme" : "Femme"}</div>
+                        </td>
+                        <td>{request.status === "contacted" ? "Contacté" : request.status === "pending" ? "À contacter" : request.status}</td>
+                        <td>
+                          <div className="table-actions-row">
+                            <a
+                              className="btn-table-secondary"
+                              href={"mailto:" + encodeURIComponent(request.email) + "?subject=" + encodeURIComponent("Suite à votre demande de financement")}
+                            >{"Contacter par e-mail"}</a>
+                            {request.status === "pending" && (
+                              <button type="button" className="btn-table-approve" onClick={() => markPublicLoanContacted(request.id)}>{"Marquer contacté"}</button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
             <div className="section-header-admin">
               <h3 className="admin-section-title">Demandes de financement</h3>
               <span className="badge-count">{loans.length} dossiers</span>
