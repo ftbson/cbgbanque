@@ -6,7 +6,8 @@ import Link from "next/link";
 
 function getLocalizedPath(pathname: string, targetLocale: string): string {
   // Supprime le préfixe de langue actuel s'il est présent
-  const localePrefixes = ["/FR", "/DE", "/ES", "/EN", "/NL"];
+  const localePrefixes = ["/FR", "/DE", "/ES"];
+  //  "/EN", "/NL"
   let pathWithoutLocale = pathname;
   for (const prefix of localePrefixes) {
     if (pathname.startsWith(prefix)) {

@@ -94,7 +94,7 @@ export default function AdminPage() {
   const [publicLoanRequests, setPublicLoanRequests] = useState<PublicLoanRequest[]>([]);
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
-  const [activeTab, setActiveTab] = useState<"users" | "loans" | "withdrawals">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "loans" | "public-loans" | "withdrawals">("users");
 
   // Credit user modal
   const [creditUser, setCreditUser] = useState<User | null>(null);
@@ -466,6 +466,7 @@ export default function AdminPage() {
 
   const pendingUsers = users.filter((u) => u.status === "pending");
   const pendingLoans = loans.filter((l) => l.status === "pending");
+  const pendingPublicLoanRequests = publicLoanRequests.filter((request) => request.status === "pending").length;
   const pendingWithdrawals = withdrawals.filter((w) =>
     w.status === "pending_review" || w.status === "pending_admin_otp" || w.status === "pending_otp"
   );
@@ -546,6 +547,27 @@ export default function AdminPage() {
             <i className="fa-solid fa-file-lines"></i> Demandes de financement ({pendingLoans.length})
           </button>
 
+          <button
+            onClick={() => setActiveTab("public-loans")}
+            style={{
+              background: activeTab === "public-loans" ? "#0f766e" : "rgba(255,255,255,0.06)",
+              color: "#fff",
+              padding: "0.75rem 1.25rem",
+              borderRadius: "12px",
+              border: "1px solid rgba(255,255,255,0.1)",
+              fontWeight: 700,
+              fontSize: "0.95rem",
+              cursor: "pointer",
+              position: "relative",
+            }}
+          >
+            <i className="fa-solid fa-file-circle-plus"></i> Demandes web
+            {pendingPublicLoanRequests > 0 && (
+              <span style={{ marginLeft: "0.5rem", background: "#ef4444", borderRadius: "999px", padding: "0.1rem 0.45rem", fontSize: "0.75rem" }}>
+                {pendingPublicLoanRequests}
+              </span>
+            )}
+          </button>
           <button
             onClick={() => setActiveTab("withdrawals")}
             style={{
@@ -703,8 +725,9 @@ export default function AdminPage() {
         )}
 
         {/* ================= ONGLET 2 : DEMANDES DE PRÊT ================= */}
-        {activeTab === "loans" && (
+        {(activeTab === "loans" || activeTab === "public-loans") && (
           <div className="admin-section">
+{activeTab === "public-loans" && (
             <div className="admin-section">
               <div className="section-header-admin">
                 <h3 className="admin-section-title">{"Demandes du formulaire public"}</h3>
@@ -753,6 +776,9 @@ export default function AdminPage() {
                 </table>
               </div>
             </div>
+)}
+{activeTab === "loans" && (<>
+
             <div className="section-header-admin">
               <h3 className="admin-section-title">Demandes de financement</h3>
               <span className="badge-count">{loans.length} dossiers</span>
@@ -854,6 +880,9 @@ export default function AdminPage() {
                 </tbody>
               </table>
             </div>
+</>
+)}
+
           </div>
         )}
 

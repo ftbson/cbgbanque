@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { publicLoanRequestsTable } from "@/lib/schema";
-import { sendPublicLoanRequestEmail } from "@/lib/mail";
+import { sendAdminPublicLoanNotification, sendPublicLoanRequestEmail } from "@/lib/mail";
 
 const SUPPORTED_LOCALES = ["fr", "de", "es"] as const;
 type Locale = (typeof SUPPORTED_LOCALES)[number];
@@ -198,6 +198,22 @@ export async function POST(request: Request) {
       status: "pending",
       createdAt,
     });
+
+    try {
+      await sendAdminPublicLoanNotification({
+        fullName: fullName.trim(),
+        email: email.trim().toLowerCase(),
+        phone: phone?.trim() || null,
+        salary: salaryNum,
+        gender,
+        profession: profession.trim(),
+        loanAmount: amountNum,
+        repaymentPeriod: periodNum,
+        locale: locale as Locale,
+      });
+    } catch (emailError) {
+      console.error("Public loan admin notification email failed:", emailError);
+    }
 
     try {
       await sendPublicLoanRequestEmail(email.trim().toLowerCase(), fullName.trim(), String(amountNum), periodNum, locale as Locale);

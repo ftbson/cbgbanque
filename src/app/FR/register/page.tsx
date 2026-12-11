@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { compressIdentityImage } from "@/lib/compress-identity-image";
 
 // Liste des pays de l'UE en priorité + Autres pays
 const euCountries = [
@@ -56,18 +57,19 @@ export default function RegisterPage() {
     docBackBase64: "",
   });
 
-  const handleFileChange = (type: "front" | "back", file: File | null) => {
+  const handleFileChange = async (type: "front" | "back", file: File | null) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const base64 = (e.target?.result as string) || "";
+    setErrorMessage("");
+    try {
+      const base64 = await compressIdentityImage(file);
       if (type === "front") {
         setFormData((prev) => ({ ...prev, docFront: file, docFrontBase64: base64 }));
       } else {
         setFormData((prev) => ({ ...prev, docBack: file, docBackBase64: base64 }));
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setErrorMessage("Impossible de lire cette image. Choisissez une image valide de moins de 15 Mo.");
+    }
   };
 
   const totalSteps = 7; // Étapes actives (après l'écran 0 d'accueil)

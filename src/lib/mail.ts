@@ -1,13 +1,27 @@
 // src/lib/mail.ts
 import nodemailer from "nodemailer";
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD,
-  },
-});
+const smtpPort = Number(process.env.SMTP_PORT || 587);
+const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER;
+const smtpPassword = process.env.SMTP_PASSWORD || process.env.GMAIL_APP_PASSWORD;
+const senderAddress = process.env.EMAIL_FROM?.trim() || smtpUser?.trim();
+
+const transporter = process.env.SMTP_HOST
+  ? nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: smtpUser && smtpPassword ? { user: smtpUser, pass: smtpPassword } : undefined,
+    })
+  : nodemailer.createTransport({
+      service: "gmail",
+      auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+    });
+
+function getMailFrom() {
+  if (!senderAddress) throw new Error("Configure EMAIL_FROM or SMTP_USER before sending email.");
+  return senderAddress.includes("<") ? senderAddress : '"CBGBanque" <' + senderAddress + '>';
+}
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => {
@@ -24,7 +38,7 @@ function escapeHtml(value: string) {
 
 export async function sendOtpEmail(toEmail: string, otpCode: string) {
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: "Vérification de votre adresse e-mail - CBGBanque",
     html: `
@@ -52,7 +66,7 @@ export async function sendApprovalEmail(toEmail: string, firstName: string) {
   }
   const safeLoginUrl = escapeHtml(loginUrl.toString());
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: "Compte validé ! Bienvenue sur CBGBanque",
     html: `
@@ -90,7 +104,7 @@ export async function sendAccountCreditedEmail(
   }
   const safeLoginUrl = escapeHtml(loginUrl.toString());
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: `Votre compte a été crédité de ${safeAmount} ${safeCurrency}`,
     html: `
@@ -135,7 +149,7 @@ export async function sendTransferBlockedEmail(
   }
   const safeLoginUrl = escapeHtml(loginUrl.toString());
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: `Virement bloqué - ${safeAmount} ${safeCurrency} vers ${safeRecipient}`,
     html: `
@@ -175,7 +189,7 @@ export async function sendAccountBlockedEmail(
   }
   const safeLoginUrl = escapeHtml(loginUrl.toString());
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: "Votre compte CBGBanque a été bloqué",
     html: `
@@ -213,7 +227,7 @@ export async function sendTransferAccessRestoredEmail(
   const safeDashboardUrl = escapeHtml(dashboardUrl.toString());
 
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: "Les virements sont de nouveau autorisés sur votre compte",
     html: `
@@ -249,7 +263,7 @@ export async function sendAccountStatusEmail(
 
   const isApproved = status === "approved";
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: isApproved
       ? "Votre compte a été approuvé"
@@ -318,7 +332,7 @@ export async function sendTransferInitiatedAdminEmail(
   const safeAdminUrl = escapeHtml(adminUrl.toString());
 
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: adminEmail,
     subject: `🔔 Nouveau virement initié - ${safeAmount} ${safeCurrency} vers ${safeRecipient}`,
     html: `
@@ -389,7 +403,7 @@ export async function sendTransferRequestEmail(
   const safeUrl = escapeHtml(dashboardUrl.toString());
 
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: copy.subject,
     html: `<div style="font-family:Arial,sans-serif;background:#03050a;color:#fff;padding:2rem;border-radius:12px"><h2>${copy.greeting} ${safeName},</h2><p>${copy.intro}</p><div style="background:#111827;padding:1.25rem;border-radius:8px"><p><strong>${copy.amount} :</strong> ${safeAmount} ${safeCurrency}</p><p><strong>${copy.recipient} :</strong> ${safeRecipient}</p></div><p>${copy.outro}</p><p><a href="${safeUrl}" style="display:inline-block;background:#2563eb;color:#fff;padding:.75rem 1rem;border-radius:8px;text-decoration:none">${copy.button}</a></p></div>`,
@@ -419,7 +433,7 @@ export async function sendTransferResultEmail(
   const dashboardUrl = new URL(`/${locale.toUpperCase()}/dashboard/envoyer`, process.env.NEXT_PUBLIC_APP_URL ?? "https://cbgbanque.vercel.app");
   const safeUrl = escapeHtml(dashboardUrl.toString());
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: copy.subject,
     html: `<div style="font-family:Arial,sans-serif;background:#03050a;color:#fff;padding:2rem;border-radius:12px"><h2>${copy.heading} ${safeName},</h2><p>${copy.intro}</p><div style="background:#111827;padding:1.25rem;border-radius:8px"><p><strong>${copy.amount} :</strong> ${safeAmount} ${safeCurrency}</p><p><strong>${copy.recipient} :</strong> ${safeRecipient}</p><p><strong>${copy.reference} :</strong> ${safeCode}</p></div><p><a href="${safeUrl}" style="color:#93c5fd">${safeUrl}</a></p></div>`,
@@ -427,6 +441,60 @@ export async function sendTransferResultEmail(
   });
 }
 
+export async function sendAdminPublicLoanNotification(request: {
+  fullName: string;
+  email: string;
+  phone: string | null;
+  salary: number;
+  gender: "male" | "female";
+  profession: string;
+  loanAmount: number;
+  repaymentPeriod: number;
+  locale: "fr" | "de" | "es";
+}) {
+  const recipient =
+    process.env.ADMIN_NOTIFICATION_EMAIL?.trim() ||
+    process.env.SMTP_USER?.trim() ||
+    process.env.GMAIL_USER?.trim();
+  if (!recipient) throw new Error("Configure ADMIN_NOTIFICATION_EMAIL or SMTP_USER.");
+
+  const safeName = escapeHtml(request.fullName);
+  const safeEmail = escapeHtml(request.email);
+  const safePhone = escapeHtml(request.phone || "Non renseigné");
+  const safeProfession = escapeHtml(request.profession);
+  const safeAmount = escapeHtml(new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(request.loanAmount));
+  const adminUrl = new URL("/FR/admin", process.env.NEXT_PUBLIC_APP_URL ?? "https://cbgbanque.vercel.app");
+  const safeAdminUrl = escapeHtml(adminUrl.toString());
+
+  await transporter.sendMail({
+    from: getMailFrom(),
+    to: recipient,
+    subject: "Nouvelle demande de prêt — " + request.fullName,
+    html: [
+      '<div style="font-family:Arial,sans-serif;background:#03050a;color:#fff;padding:2rem;border-radius:12px">',
+      "<h2>Nouvelle demande de prêt reçue</h2>",
+      "<p>Une demande publique attend son traitement dans l’espace admin.</p>",
+      "<p><strong>Nom :</strong> " + safeName + "</p>",
+      "<p><strong>E-mail :</strong> " + safeEmail + "</p>",
+      "<p><strong>Téléphone :</strong> " + safePhone + "</p>",
+      "<p><strong>Montant :</strong> " + safeAmount + "</p>",
+      "<p><strong>Durée :</strong> " + request.repaymentPeriod + " mois</p>",
+      "<p><strong>Profession :</strong> " + safeProfession + "</p>",
+      '<p><a href="' + safeAdminUrl + '">Ouvrir les demandes dans l’administration</a></p>',
+      "</div>",
+    ].join(""),
+    text: [
+      "Nouvelle demande de prêt reçue.",
+      "Nom : " + request.fullName,
+      "E-mail : " + request.email,
+      "Téléphone : " + (request.phone || "Non renseigné"),
+      "Montant : " + safeAmount,
+      "Durée : " + request.repaymentPeriod + " mois",
+      "Profession : " + request.profession,
+      "Admin : " + adminUrl.toString(),
+    ].join("\n"),
+  });
+}
 export async function sendPublicLoanRequestEmail(
   toEmail: string,
   fullName: string,
@@ -442,7 +510,7 @@ export async function sendPublicLoanRequestEmail(
   const safeName = escapeHtml(fullName);
   const safeAmount = escapeHtml(amount);
   await transporter.sendMail({
-    from: `"CBGBanque" <${process.env.GMAIL_USER}>`,
+    from: getMailFrom(),
     to: toEmail,
     subject: copy.subject,
     html: `<div style="font-family:Arial,sans-serif;background:#03050a;color:#fff;padding:2rem;border-radius:12px"><h2>${copy.greeting} ${safeName},</h2><p>${copy.intro}</p><p><strong>${copy.amount} :</strong> ${safeAmount} €</p><p><strong>${copy.duration} :</strong> ${durationMonths} mois</p></div>`,

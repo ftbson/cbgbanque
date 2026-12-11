@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { compressIdentityImage } from "@/lib/compress-identity-image";
 
 const euCountries = [
   { code: "FR", name: "Francia" },
@@ -54,26 +55,19 @@ export default function RegisterPage() {
     docBackBase64: "",
   });
 
-  const handleFileChange = (type: "front" | "back", file: File | null) => {
+  const handleFileChange = async (type: "front" | "back", file: File | null) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const base64 = (e.target?.result as string) || "";
+    setErrorMessage("");
+    try {
+      const base64 = await compressIdentityImage(file);
       if (type === "front") {
-        setFormData((prev) => ({
-          ...prev,
-          docFront: file,
-          docFrontBase64: base64,
-        }));
+        setFormData((prev) => ({ ...prev, docFront: file, docFrontBase64: base64 }));
       } else {
-        setFormData((prev) => ({
-          ...prev,
-          docBack: file,
-          docBackBase64: base64,
-        }));
+        setFormData((prev) => ({ ...prev, docBack: file, docBackBase64: base64 }));
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setErrorMessage("No se pudo leer esta imagen. Elija una imagen válida de menos de 15 MB.");
+    }
   };
 
   const totalSteps = 7;
