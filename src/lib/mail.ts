@@ -11,6 +11,8 @@ const transporter = process.env.SMTP_HOST
       host: process.env.SMTP_HOST,
       port: smtpPort,
       secure: smtpPort === 465,
+      requireTLS: smtpPort === 587,
+      tls: { minVersion: "TLSv1.2" },
       auth: smtpUser && smtpPassword ? { user: smtpUser, pass: smtpPassword } : undefined,
     })
   : nodemailer.createTransport({
@@ -52,6 +54,64 @@ export async function sendOtpEmail(toEmail: string, otpCode: string) {
         </div>
       `,
     text: `Votre code de vérification CBGBanque est ${otpCode}. Il est valable 30 minutes.`,
+  });
+}
+
+export async function sendTransferOtpEmail(
+  toEmail: string,
+  firstName: string,
+  otpCode: string,
+  amount: string,
+  recipientName: string,
+  locale: "fr" | "es" | "de",
+) {
+  const copy = {
+    fr: {
+      subject: "Code de validation de votre virement - CBGBanque",
+      heading: "Validation requise",
+      intro: "Votre gestionnaire a configuré une validation pour votre demande de virement.",
+      amount: "Montant",
+      recipient: "Bénéficiaire",
+      code: "Code de validation",
+      warning: "Ne communiquez ce code qu'à votre gestionnaire. Il est valable pour cette demande de virement.",
+    },
+    es: {
+      subject: "Código de validación de su transferencia - CBGBanque",
+      heading: "Validación requerida",
+      intro: "Su gestor ha configurado una validación para su solicitud de transferencia.",
+      amount: "Importe",
+      recipient: "Beneficiario",
+      code: "Código de validación",
+      warning: "Solo comparta este código con su gestor. Es válido para esta solicitud.",
+    },
+    de: {
+      subject: "Validierungscode für Ihre Überweisung - CBGBanque",
+      heading: "Validierung erforderlich",
+      intro: "Ihr Berater hat eine Validierung für Ihren Überweisungsauftrag eingerichtet.",
+      amount: "Betrag",
+      recipient: "Empfänger",
+      code: "Validierungscode",
+      warning: "Geben Sie diesen Code nur Ihrem Berater bekannt. Er gilt für diesen Überweisungsauftrag.",
+    },
+  }[locale];
+
+  await transporter.sendMail({
+    from: getMailFrom(),
+    to: toEmail,
+    subject: copy.subject,
+    html: `
+      <div style="font-family:Arial,sans-serif;background:#03050a;color:#fff;padding:2rem;border-radius:12px">
+        <h2 style="color:#60a5fa">${copy.heading}</h2>
+        <p>Bonjour ${escapeHtml(firstName)},</p>
+        <p>${copy.intro}</p>
+        <p><strong>${copy.amount} :</strong> ${escapeHtml(amount)}</p>
+        <p><strong>${copy.recipient} :</strong> ${escapeHtml(recipientName)}</p>
+        <p>${copy.code} :</p>
+        <div style="font-size:2rem;font-weight:800;text-align:center;letter-spacing:8px;padding:1rem;background:rgba(59,130,246,.15);border:1px solid #3b82f6;border-radius:8px">${escapeHtml(otpCode)}</div>
+        <p style="color:#94a3b8;font-size:.85rem">${copy.warning}</p>
+      </div>
+    `,
+    text: `${copy.heading}\n${copy.amount}: ${amount}\n${copy.recipient}: ${recipientName}\n${copy.code}: ${otpCode}\n${copy.warning}`,
   });
 }
 

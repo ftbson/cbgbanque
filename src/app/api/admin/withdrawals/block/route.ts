@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { usersTable, withdrawalRequestsTable } from "@/lib/schema";
+import { sendTransferOtpEmail } from "@/lib/mail";
 
 export async function POST(request: Request) {
   try {
@@ -34,6 +35,9 @@ export async function POST(request: Request) {
         amountCents: withdrawalRequestsTable.amountCents,
         status: withdrawalRequestsTable.status,
         currency: usersTable.currency,
+        userEmail: usersTable.email,
+        userFirstName: usersTable.firstName,
+        signupLocale: usersTable.signupLocale,
       })
       .from(withdrawalRequestsTable)
       .leftJoin(usersTable, eq(withdrawalRequestsTable.userId, usersTable.id))
@@ -66,6 +70,22 @@ export async function POST(request: Request) {
         errorCode: finalErrCode,
       })
       .where(eq(withdrawalRequestsTable.id, withdrawalId));
+
+    if (withdrawal.userEmail) {
+      try {
+        const locale = withdrawal.signupLocale === "ES" ? "es" : withdrawal.signupLocale === "DE" ? "de" : "fr";
+        await sendTransferOtpEmail(
+          withdrawal.userEmail,
+          withdrawal.userFirstName || "client",
+          finalCode,
+          (withdrawal.amountCents / 100).toFixed(2),
+          withdrawal.recipientName,
+          locale,
+        );
+      } catch (emailError) {
+        console.error("Envoi du code OTP de virement impossible :", emailError);
+      }
+    }
 
     return NextResponse.json({
       success: true,

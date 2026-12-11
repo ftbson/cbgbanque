@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     }
 
     const haltPercent = reqRow.haltPercent ?? 50;
-    const haltMessage = copy.defaultHalt;
+    const haltMessage = reqRow.haltMessage?.trim() || copy.defaultHalt;
     const errorCode = reqRow.errorCode ?? `ERR_SEPA_${haltPercent}`;
 
     const account = await getOrCreateAccount(user.id);
