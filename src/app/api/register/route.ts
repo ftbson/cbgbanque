@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, gt, isNotNull, lt } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { clearRegistrationSession, getRegistrationSessionEmail, hashPassword } from "@/lib/auth";
+import { hashPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { registrationOtpsTable, usersTable } from "@/lib/schema";
+import { usersTable } from "@/lib/schema";
 
 const profileFields = [
   "civility",
@@ -58,10 +58,6 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    if ((await getRegistrationSessionEmail()) !== email) {
-      return NextResponse.json({ success: false, message: "Veuillez d'abord vérifier votre adresse e-mail." }, { status: 401 });
-    }
-
     const profile: Record<(typeof profileFields)[number], string> = {} as Record<
       (typeof profileFields)[number],
       string
@@ -86,24 +82,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, message: "Un compte utilise déjà cette adresse e-mail." }, { status: 409 });
     }
 
-    const [challenge] = await db
-      .select({
-        email: registrationOtpsTable.email,
-      })
-      .from(registrationOtpsTable)
-      .where(
-        and(
-          eq(registrationOtpsTable.email, email),
-          isNotNull(registrationOtpsTable.verifiedAt),
-          gt(registrationOtpsTable.expiresAt, Date.now()),
-          lt(registrationOtpsTable.attempts, 5),
-        ),
-      )
-      .limit(1);
-    if (!challenge) {
-      return NextResponse.json({ success: false, message: "Veuillez d'abord vérifier votre adresse e-mail." }, { status: 400 });
-    }
-
     const monthlyIncome = typeof payload.monthlyIncome === "string" ? payload.monthlyIncome.trim() : null;
     const idCardFront = typeof payload.idCardFront === "string" ? payload.idCardFront.trim() : null;
     const idCardBack = typeof payload.idCardBack === "string" ? payload.idCardBack.trim() : null;
@@ -120,9 +98,6 @@ export async function POST(request: Request) {
       status: "pending",
       createdAt: new Date().toISOString(),
     });
-    await db.delete(registrationOtpsTable).where(eq(registrationOtpsTable.email, email));
-    await clearRegistrationSession();
-
     return NextResponse.json({
       success: true,
       message: "Votre inscription est enregistrée et en attente de validation par l'administrateur.",

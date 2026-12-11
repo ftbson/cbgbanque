@@ -85,25 +85,9 @@ export default function RegisterPage() {
   };
 
   const requestOtp = async () => {
-    setLoading(true);
+    setLoading(false);
     setErrorMessage("");
-    try {
-      const response = await fetch("/api/register/otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: formData.email }),
-      });
-      const data: { message?: string } = await response.json();
-      if (!response.ok) {
-        setErrorMessage(data.message ?? "Impossible d'envoyer le code de vérification.");
-        return;
-      }
-      setStep(2);
-    } catch {
-      setErrorMessage("Erreur de connexion au serveur.");
-    } finally {
-      setLoading(false);
-    }
+    setStep(3);
   };
 
   const verifyOtp = async () => {
@@ -278,7 +262,7 @@ export default function RegisterPage() {
         {step === 1 && (
           <div className="step-card">
             <h2 className="step-title">Quelle est votre adresse e-mail ?</h2>
-            <p className="step-subtitle">Nous vous enverrons un code pour la vérifier.</p>
+            <p className="step-subtitle">Votre adresse e-mail sera utilisée pour votre compte.</p>
 
             <div className="form-group">
               <input
@@ -307,11 +291,8 @@ export default function RegisterPage() {
               disabled={loading || !formData.email.includes("@") || formData.password.length < 8}
               className="btn-step-primary"
             >
-              {loading ? "Envoi..." : "Envoyer le code"}
+              Continuer
             </button>
-            <p className="step-helper-text">
-              Vous recevrez un code à 6 chiffres. Pensez à regarder dans vos spams.
-            </p>
           </div>
         )}
 
